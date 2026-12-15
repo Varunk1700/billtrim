@@ -12,7 +12,7 @@ export const PROVIDERS = [
   "google",
   "mistral",
   "deepseek",
-  "groq", // hosted open-weight models (Llama etc.)
+  "together", // Together AI: hosted open-weight models (Kimi, GLM, Qwen)
 ] as const;
 export const ProviderSchema = z.enum(PROVIDERS);
 export type Provider = z.infer<typeof ProviderSchema>;

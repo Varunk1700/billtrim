@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { WorkloadLineSchema, WorkloadSchema } from "./schema";
+import { PROVIDERS, WorkloadLineSchema, WorkloadSchema } from "./schema";
 
 const validLine = {
   id: "line-1",
@@ -28,6 +28,32 @@ describe("WorkloadLineSchema", () => {
   it("rejects an unknown provider", () => {
     const result = WorkloadLineSchema.safeParse({ ...validLine, provider: "acme-ai" });
     expect(result.success).toBe(false);
+  });
+
+  it("supports exactly the six providers, with Together as the open-weight host", () => {
+    expect([...PROVIDERS]).toEqual([
+      "openai",
+      "anthropic",
+      "google",
+      "mistral",
+      "deepseek",
+      "together",
+    ]);
+    for (const provider of PROVIDERS) {
+      expect(WorkloadLineSchema.safeParse({ ...validLine, provider }).success).toBe(true);
+    }
+  });
+
+  it("no longer accepts groq as a provider", () => {
+    const result = WorkloadLineSchema.safeParse({ ...validLine, provider: "groq" });
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts the Together model ids, which include an org prefix", () => {
+    for (const modelId of ["moonshotai/Kimi-K3.1-Pro", "zai-org/GLM-5.3", "Qwen/Qwen3.5-9B"]) {
+      const line = { ...validLine, provider: "together", modelId };
+      expect(WorkloadLineSchema.safeParse(line).success).toBe(true);
+    }
   });
 
   it("rejects negative or fractional request counts", () => {
