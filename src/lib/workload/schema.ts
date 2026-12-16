@@ -40,10 +40,11 @@ const MAX_REQUESTS_PER_MONTH = 10_000_000_000;
 const MAX_TOKENS_PER_REQUEST = 2_000_000;
 
 export const WorkloadLineSchema = z.object({
-  id: z.string().min(1),
+  id: z.string().trim().min(1),
   label: z.string().trim().max(80).default(""),
   provider: ProviderSchema,
-  modelId: z.string().min(1),
+  /** Trimmed, so a blank id is rejected and stray spaces can't hide a known model. */
+  modelId: z.string().trim().min(1),
   requestsPerMonth: z.number().int().min(0).max(MAX_REQUESTS_PER_MONTH),
   avgInputTokens: z.number().int().min(0).max(MAX_TOKENS_PER_REQUEST),
   avgOutputTokens: z.number().int().min(0).max(MAX_TOKENS_PER_REQUEST),
@@ -57,6 +58,17 @@ export const WorkloadLineSchema = z.object({
 export type WorkloadLine = z.infer<typeof WorkloadLineSchema>;
 
 export const WorkloadSchema = z.object({
-  lines: z.array(WorkloadLineSchema).min(1).max(20),
+  lines: z
+    .array(WorkloadLineSchema)
+    .min(1)
+    .max(20)
+    .superRefine((lines, ctx) => {
+      // Results are reported per line id, so two lines can't share one.
+      const seen = new Set<string>();
+      lines.forEach((line, i) => {
+        if (seen.has(line.id)) ctx.addIssue({ code: "custom", message: `Duplicate line id "${line.id}"`, path: [i, "id"] });
+        seen.add(line.id);
+      });
+    }),
 });
 export type Workload = z.infer<typeof WorkloadSchema>;
