@@ -9,7 +9,8 @@ _Work in progress: Credex Round 1 assignment (fictional client: Meterline)._
 ```bash
 npm install
 npm run dev      # http://localhost:3000
-npm test         # unit tests
+npm test         # all tests
+npm run test:qa  # only the independent QA suite (src/qa)
 npm run lint && npm run typecheck
 ```
 
@@ -23,4 +24,8 @@ _TODO_
 _TODO_
 
 ## Decisions
-_TODO: five trade-offs and why._
+1. **Together AI instead of Groq for open-weight models.** Neither publishes a per-token Llama price, so I used the host with public prices for three tiers (Kimi K3.1 Pro, GLM-5.3, Qwen3.5 9B). See MODEL_TIERS.md.
+2. **Quality tiers from benchmarks, not model names.** Tiers come from Artificial Analysis Intelligence Index bands, because names mislead (DeepSeek V4 Pro scores below the cheaper Flash).
+3. **Downgrade one role at a time, checked against the original model.** Each step must meet the quality tier and lose at most 10 points on the task's benchmark versus the model the team uses today, so small drops can't add up. Missing scores are labelled uncertain.
+4. **Unverified routing kept out of the headline.** No benchmark measures small models on simple requests, so routing savings are shown separately as "additional unverified savings" instead of inflating the total.
+5. **Cautious cache maths.** Each stream (standard, Batch, routed) keeps its own cache and pays its own writes, which can understate savings but never overstates them.
