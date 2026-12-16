@@ -6,6 +6,85 @@ _TODO: Mermaid diagram once the API routes exist._
 ## Data flow: plain-English input to final report
 _TODO_
 
+## Cost engine
+
+`src/lib/engine/cost.ts` is plain arithmetic over the price table (`src/lib/pricing/catalog.ts`), with no LLM involved. Each workload line goes through five levers in this order, which is the order the brief lists them:
+
+1. **Downgrade, walking down one role at a time** (`src/lib/engine/downgrade.ts`). From the original model, try the next role down (flagship → mid → small). A model passes if it meets the line's quality tier and scores no more than 10 points below the **original** model on the benchmark for the line's task (see below). The cheapest passing model at that role is accepted, and the walk moves on to the next role; at the first role where nothing passes, it stops, so it never skips a role. The recommendation is the cheapest of the original and the accepted models. Untiered models are never suggested.
+2. **Caching.** Charge the repeated prefix at the cache-read price, plus the cache-write price where the provider charges one.
+3. **Batch.** Price the share of requests that can wait 24 hours at Batch API rates. Cache discounts stack with batch only where the provider's table says so.
+4. **Routing.** Send the assumed share of **simple** requests to a small model and keep the rest on the line's model (the original or the downgrade target). Routing has its own check, separate from the downgrade's: the small model must meet the line's quality tier and score at most 10 points below the **original** model on a benchmark of those simple requests. The workload's task benchmark is not used, because it measures the hard requests too. Only routing backed by such scores is counted. Without them the routing is shown as "uncertain" with its potential saving, and is not added to the total (see "Routing evidence").
+5. **Committed.** Take Meterline's 20% committed-use discount off what is left.
+
+**No double counting.** Each lever's saving is the full cost with every earlier lever applied, minus the full cost with this lever added. The cost is recomputed from scratch at every step, so the savings add up exactly to current minus optimised. A test checks this across all six providers. A lever that would raise the cost (for example, caching at very low traffic, where almost every request is a cache write) is skipped and shows a saving of 0.
+
+### Routing evidence
+
+Downgrade and routing answer different questions. Downgrade: can a cheaper model take the **whole** workload? It is checked on the workload's task benchmark. Routing: can a small model take the **simple** requests? It needs evidence about those requests.
+
+The simple requests, their assumed share and why:
+
+| Task type | Simple requests | Assumed share | Why this share | Evidence for the simple requests |
+|---|---|---|---|---|
+| classification | single-label classification or field extraction into a fixed format | 40% | Mostly short requests with a fixed output, so the largest share; below half because ambiguous or borderline items need the stronger model | None. No classification benchmark covers these models |
+| chat | short single-turn questions, FAQs and rephrasing | 30% | Chat mixes small talk and FAQs with harder questions; without seeing the traffic we assume under a third is simple | None |
+| summarisation | short documents, well under the long-context range | 30% | Many summaries are of short texts, but long or technical documents are where models differ | None. AA-LCR measures long documents, the hard part |
+| rag | single-fact lookups answered from one retrieved passage | 25% | Depends heavily on the questions; we assume a quarter are direct lookups | None. AA-LCR measures multi-part reasoning over long documents |
+| code | boilerplate, small edits and code explanations | 15% | Kept small: code mistakes are costly and easy to miss, and simple-looking edits often need context from the whole repository | None. FrontierCode-AA measures full repository changes |
+| agentic | single intent-classification or argument-extraction steps inside the workflow | 10% | The most conservative: an early mistake in a multi-step workflow carries through every later step | None. AutomationBench-AA measures whole multi-step tasks |
+
+**What evidence exists (checked 16 Dec on Artificial Analysis).** The benchmarks run on the catalogue's current small models (Haiku 5.5, GPT-6 Luna, Gemini 3.5 Flash-Lite and the rest) are hard or multi-step: AutomationBench-AA, FrontierCode-AA, AA-LCR, HLE, GDPval and similar. None measures simple classification, extraction, short answers or single agentic steps. IFBench (instruction following) and τ²-Bench (tool use) come closest, but they are legacy evaluations with scores only for older models (Ministral 3, Magistral, Qwen3.5 9B), never for both a line's original model and its small model. Anthropic's own model guide also says to test a smaller model on your use case rather than assume it fits. So, today, no subset has a benchmark, and **no routing is counted**. Each line shows the small model, the assumed share and the potential saving, marked uncertain, as something to test.
+
+**No "moderate requests to the mid model" tier.** If the mid model passes the workload's benchmark, the downgrade already moves every request to it. If it fails, nothing shows it can handle a "moderate" subset, and no benchmark separates moderate from complex requests. So routing has two parts only: simple requests to the small model, the rest on the line's model.
+
+**When evidence arrives.** Add the benchmark to a subset in `src/lib/engine/routing.ts` (`SIMPLE_SUBSETS`) and the scores to `SUBSET_SCORES`. Routing then counts wherever the small model is within 10 points of the original; a missing score stays uncertain and uncounted.
+
+### Routing decision
+
+Every line carries a `routingDecision` for the results page: the outcome (`routed`; `unverified`; or why not: subset score too low, already on a small model, no other small model, quality bar not met, not cheaper), the simple-request subset with its share and reason, which model handles the simple requests and which the rest, the subset evidence (the check), the small model's whole-workload score (context only), a confidence label, whether it is counted, and a plain note. Uncertain routing also carries `uncertainBecause` (which evidence is missing) and `potential`: who would handle what, the routing lever's saving if it were counted, and `optimisedMonthlyReduction`, how much lower the optimised cost would be after the committed discount. For example: "Routing not counted: no benchmark measures Claude Haiku 5.5 on single intent-classification or argument-extraction steps inside the workflow. Its AutomationBench-AA score (35.4% vs 76.4%) covers whole agentic tasks, so it doesn't settle the simple ones either way. If it holds, sending an estimated 10% of requests (single intent-classification or argument-extraction steps inside the workflow; our assumption, not measured from your traffic) to Claude Haiku 5.5 and keeping the rest on Claude Sonnet 5.5 would lower your monthly cost by about $68.40. This is not in your savings total; test it on your own requests first."
+
+That $68.40 is the $85.50 the routing lever would save, less the 20% committed discount that follows it, so it adds to the headline without overlap.
+
+Routed requests are taken off the line's model: with a 10% share, 90% of requests are priced on the line's model and 10% on the small model, each with its own cache and Batch streams. The share is always below 1, so no request is counted twice and the cost can't go negative.
+
+### Results page: supported vs unverified savings
+
+Decided 16 Dec: transparency over a bigger number. The results page shows two separate blocks and never adds them together.
+
+1. **Estimated savings (the headline).** `optimisedMonthly`, `monthlySaving`, `annualSaving` and the per-lever breakdown `leverTotals`. Only supported savings: downgrades (including ones marked uncertain, which the overall index tier backs), caching, Batch, benchmark-backed routing and the committed discount. The lever breakdown adds up exactly to the headline saving.
+2. **Additional savings we could not verify.** `unverified.monthly` and `unverified.annual`, listed per line in `unverified.lines`: which model would take the simple requests and which would keep the rest, the assumed share (marked "our assumption, not measured from your traffic"), what evidence is missing, and the amount. Labelled as unverified, shown smaller than the headline, and with the advice to test on the team's own requests.
+
+When real simple-request evidence is added (`SIMPLE_SUBSETS` and `SUBSET_SCORES` in `routing.ts`), a routing that passes moves from block 2 to block 1 on its own: its saving joins the routing lever and the headline drops by exactly the amount block 2 showed.
+
+### Downgrade evidence
+
+Every line's result carries a `downgrade` record so the results page can show it: the current and recommended model with their roles and quality tiers, the outcome (`switch`, or why the model was kept: already small, no model at the next role, quality bar not met, task score too low, or nothing cheaper), every role the walk looked at with its result and a one-sentence note, the task benchmark with both scores, a confidence label and a plain trade-off.
+
+| Task type | Benchmark (Artificial Analysis) |
+|---|---|
+| code | FrontierCode-AA 2.0 |
+| agentic | AutomationBench-AA |
+| rag, summarisation | AA-LCR (long-document reasoning) |
+| chat, classification | none: no independent benchmark covers them for these models |
+
+The scores live in `src/lib/pricing/benchmarks.ts` and the "Task evidence" table in MODEL_TIERS.md; a test fails if the two disagree. When the task has no benchmark, or either model has no score, the check passes but the result is labelled **uncertain** (also when an earlier accepted step was unverified), and the trade-off says what it relies on instead (the overall index, or the target's quality tier). Uncertainty is shown, never priced in: the saving is the same arithmetic either way.
+
+### Assumptions
+
+| Assumption | Value | Why |
+|---|---|---|
+| Current setup | List price, no batch, and no opt-in caching | We don't know what the team already does. This is the honest baseline for "what you could save" |
+| Automatic caching | OpenAI, Google (implicit) and DeepSeek already cache, so their current cost includes cache discounts and caching saves 0. Anthropic, Mistral and Together are opt-in | Not claiming savings the team already gets. Mistral and Together still need confirming |
+| Cache writes | One write per cache lifetime with steady traffic: 5 minutes (30 for OpenAI), so at most 8,640 writes a month (1,440 for OpenAI) per stream. One shared prefix per line. The standard and Batch streams, and a routed model, each keep their own cache | Conservative. Bursty traffic would need more writes, and Batch jobs run hours away from live traffic, so they can't count on its cache |
+| Opt-in caching per stream | Where caching is opt-in, it is only used on a stream where it lowers the cost | A small routed stream can be nearly all cache writes; a team would leave caching off there |
+| Routing split | classification 40%, chat 30%, summarisation 30%, RAG 25%, code 15%, agentic 10% of requests are simple (reasons under "Routing evidence") | Our estimate, not measured data. Every routing note says so |
+| Routing counted only with subset evidence | Decided 16 Dec. Routing is counted only when a benchmark of the simple requests puts the small model within 10 points of the original. Otherwise it is "uncertain": its potential saving is reported apart, as an additional unverified saving, never in the headline | The share is already a guess; an unverified model on top would be two guesses presented as a saving. A downgrade marked uncertain is still counted, because the overall index tier backs the whole-workload switch |
+| Downgrade walk | One role at a time, each checked against the original model; stop at the first role where nothing passes | Decided on 15 Dec. A line only reaches the small model if the mid model also passed, and comparing with the original stops small drops from adding up |
+| Task fit limit | At most 10 points below the current model on the task's benchmark | My judgment, one constant. Details in MODEL_TIERS.md |
+| Long context | Long-context rates apply to the whole request once input passes the provider's limit | OpenAI states this for GPT-6.3 Astra. We assume it for the rest |
+| Future prices | Gemini 3.8 Flash's 2027 price and Gemini 4's 2027 cache-write charge | Annual savings look forward |
+| Downgrade scope | Same provider only | No migration to another API. A cross-provider comparison belongs on the results page |
+
 ## Why this stack
 _TODO: Next.js + TypeScript, Supabase, Resend, Vercel._
 
