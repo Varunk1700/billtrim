@@ -14,6 +14,9 @@ npm run test:qa  # only the independent QA suite (src/qa)
 npm run lint && npm run typecheck
 ```
 
+## Using it
+Add one line per model you call: provider, model, requests a month, average input and output tokens, task type, how much quality you need, how much of each prompt repeats, and how much traffic can wait 24 hours. The form saves itself in your browser as you type, so a reload keeps your work; "Start over" clears it. Once every line is valid, a quick estimate appears under the form.
+
 ## Live URL
 _TODO_
 

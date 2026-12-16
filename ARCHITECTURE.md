@@ -6,6 +6,14 @@ _TODO: Mermaid diagram once the API routes exist._
 ## Data flow: plain-English input to final report
 _TODO_
 
+## Workload form
+
+The home page is a server component that renders one client component, `src/app/ui/workload-form.tsx`. The form edits a draft (`src/lib/workload/draft.ts`) that keeps what the user typed as text, so a half-typed number survives a reload, and shows shares as percentages. `toWorkload` turns the draft into a `Workload` through the same zod schema the LLM intake and saved reports use, and maps each schema error back to the field it belongs to with a plain-English message.
+
+The draft is saved to `localStorage` on every change (`src/lib/workload/draft-store.ts`, key `billtrim:draft:v1`) and read with `useSyncExternalStore`. The server has no storage, so it renders the starting draft and the browser switches to the saved one after hydration. A saved draft that fails validation (corrupt, old version, edited by hand) is ignored and the form starts fresh. If storage is full or blocked, the draft is kept in memory for the visit. Changes made in another tab show up here too.
+
+Errors show once a field is left or after "Check my workload", not while typing. When every line is valid, a quick estimate (current, optimised, annual saving, and unverified routing apart) is shown under the form; the full results page comes next.
+
 ## Cost engine
 
 `src/lib/engine/cost.ts` is plain arithmetic over the price table (`src/lib/pricing/catalog.ts`), with no LLM involved. Each workload line goes through five levers in this order, which is the order the brief lists them:
