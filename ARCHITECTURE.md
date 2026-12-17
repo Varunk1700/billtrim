@@ -6,13 +6,59 @@ _TODO: Mermaid diagram once the API routes exist._
 ## Data flow: plain-English input to final report
 _TODO_
 
-## Workload form
+## Pages and flow
 
-The home page is a server component that renders one client component, `src/app/ui/workload-form.tsx`. The form edits a draft (`src/lib/workload/draft.ts`) that keeps what the user typed as text, so a half-typed number survives a reload, and shows shares as percentages. `toWorkload` turns the draft into a `Workload` through the same zod schema the LLM intake and saved reports use, and maps each schema error back to the field it belongs to with a plain-English message.
+Three routes, one engine:
 
-The draft is saved to `localStorage` on every change (`src/lib/workload/draft-store.ts`, key `billtrim:draft:v1`) and read with `useSyncExternalStore`. The server has no storage, so it renders the starting draft and the browser switches to the saved one after hydration. A saved draft that fails validation (corrupt, old version, edited by hand) is ignored and the form starts fresh. If storage is full or blocked, the draft is kept in memory for the visit. Changes made in another tab show up here too.
+1. `/` (`src/app/page.tsx`, static). A 3D calculator made of CSS faces (`ui/intro.tsx`, `ui/landing.css`) spins in, types the example workload's real figures on its display (today's bill, minus the saving, the trimmed bill) and dives into the page. Then the pitch appears line by line on off-white grid paper (`ui/grid-field.tsx`), beside the example report rendered from the engine, followed by the five levers with what each took off the example.
+2. `/plan` (`src/app/plan/page.tsx`, `ui/plan-flow.tsx`). The workload form, on the same grid paper. "Trim my bill" validates the draft, turns it into a share code and opens `/r/<code>`.
+3. `/r/<code>` (`src/app/r/[code]/page.tsx`). The report: a dark dashboard rendered on the server from the code alone, with its own Open Graph and Twitter image (`opengraph-image.tsx`, `twitter-image.tsx`). A code that doesn't decode shows `not-found.tsx`.
 
-Errors show once a field is left or after "Check my workload", not while typing. When every line is valid, a quick estimate (current, optimised, annual saving, and unverified routing apart) is shown under the form; the full results page comes next.
+### The intro
+
+An inline script in `layout.tsx` sets `data-intro="play"` on `<html>` before first paint, on every full page load. Under reduced motion (on Windows this includes "Animation effects" turned off) it also sets `data-motion="calm"`: the calculator fades in, turns slowly and types its figures, without the spin or the dive. The scan's flip becomes a fade the same way, and the report's charts still draw in; everything else stops. `?motion=on` forces the full version for demos. The figures on the calculator come from `buildReport(EXAMPLE)`, so they are reproducible. The pitch text is painted under the overlay from the start, so the browser records it as the largest paint while the animation runs. The intro ends on the dive animation's own `finished` promise (with a 6 s backstop), or on Esc, a click or "Skip intro".
+
+### Workload form
+
+The form edits a draft (`src/lib/workload/draft.ts`) that keeps what the user typed as text, so a half-typed number survives a reload, and shows shares as percentages. `toWorkload` turns the draft into a `Workload` through the same zod schema the LLM intake and share codes use, and maps each schema error back to the field it belongs to with a plain-English message.
+
+The draft is saved to `localStorage` on every change (`src/lib/workload/draft-store.ts`, key `billtrim:draft:v1`) and read with `useSyncExternalStore`. The server has no storage, so it renders the starting draft and the browser switches to the saved one after hydration. A saved draft that fails validation is ignored and the form starts fresh. If storage is full or blocked, the draft is kept in memory for the visit. Changes made in another tab show up here too.
+
+Errors show once a field is left or after "Trim my bill", not while typing; pressing it with errors moves focus to the first bad field. Each valid line shows its current monthly cost as you type. "Edit workload" on a report writes that report's workload back into the draft (`draftFromWorkload`) and opens `/plan`.
+
+### Share codes
+
+A report URL holds the workload itself, so there is no database and nothing to look up (`src/lib/report/share.ts`). The code is `1.` (a format version) plus base64url of a JSON array with one tuple per line: label, provider index, model id, requests, input tokens, output tokens, task index, quality index, cached share, batchable share. Decoding checks the length (12,000 characters at most), the tuple shape and then the form's own `WorkloadSchema`, and returns `null` for anything else; line ids are rebuilt as `l1..ln`. The page is rendered per request inside `<Suspense>` and never cached by code. A code never holds an email, a name or prompt text.
+
+### The scan
+
+When "Trim my bill" is pressed with full motion, `plan-flow.tsx` stores `"<run id> <code>"` in `sessionStorage` (`bt-scan`, `ui/scan.ts`) before navigating. On the report, `dashboard/scan-gate.tsx` sees that its own code was just trimmed in this tab and plays `calc-sequence.tsx` over the dashboard: about 3.3 s on a desktop and 2 s on a phone, skippable with a button or Esc. The run id tells two trims of the same workload apart, because Next keeps a visited page alive with its state. The engine has already finished when it starts, and each status line says what that step really did. While it plays, `html[data-scanning]` holds the dashboard's own entrance animations, so the charts draw in after the calculator flips away. A shared link opened cold never plays it, and once skipped it stays off for the tab session.
+
+## Results
+
+`buildReport` (`src/lib/report/report.ts`) runs the engine and, for each line, `compareModels` (`src/lib/engine/compare.ts`). It also sets the verdict: `meterline` when the counted saving is $1,000 a month or more, `efficient` under $50, `worthwhile` between. Routing that no benchmark backs is never in these thresholds.
+
+`compareModels` lists up to three models that meet the line's quality bar, from any provider, priced at list price for that line's traffic. A model is left out if its task score is too far below the current model's (the same check the downgrade uses). They are sorted by price, and the engine's pick is always in the table when the line changes model. Each row says why it is or isn't our pick. Prices in this table are list prices before caching, batch and the committed discount, so they can differ from the line's final cost.
+
+The dashboard (`src/app/ui/dashboard/`) shows, in order:
+
+1. **Overview.** The verdict, the annual saving with the monthly saving and percentage, today's bill and the trimmed bill on one scale, and how many lines change model.
+2. **Workloads.** One row per line, biggest saving first: today's model and cost, the recommendation and cost, the saving and the one-sentence reason. Each opens to the quality bar, evidence and confidence, routing, trade-off, the levers that applied, the top three models that clear the bar (price, change against today, tier, evidence, trade-off) and the steps the downgrade took.
+3. **Levers.** A waterfall from today's bill to the trimmed one in the order the engine applies the levers (rows with bars on phones), and a donut of each lever's share of the saving.
+4. **Spend by model.** Monthly spend per model today and after.
+5. **Savings we couldn't verify.** Routing savings no benchmark backs, outlined apart and left out of every total.
+6. **Next step.** Over $1,000 a month: Meterline's committed capacity, with a contact link (a `.example` placeholder until booking exists). Under $50: says so plainly. In between: what the team can do itself.
+7. **Method.** The lever order and links to `PRICING_SOURCES.md` and `MODEL_TIERS.md`.
+
+The chart figures come from `src/lib/report/charts.ts`, which only rearranges what the engine returned (the waterfall and donut use the supported lever totals, so unverified routing can't enter them). Every chart is plain SVG or CSS drawn on the server; tooltips are CSS `:hover` / `:focus-within`, so the page needs no chart library.
+
+The top bar copies the link, downloads the report as CSV or JSON, built in the browser on click so a page view never carries them (`src/lib/report/export.ts`; CSV cells that start with `=`, `+`, `-`, `@`, tab or CR are prefixed with an apostrophe so a spreadsheet can't run them) or opens the print dialog to save a PDF (print styles are light and open every row).
+
+## Front end
+
+Plain CSS (`src/app/globals.css` for tokens, header, form and the calculator sequence; `ui/landing.css`; `ui/dashboard/dashboard.css`), Instrument Sans and JetBrains Mono through `next/font`. Tailwind is loaded but the pages use their own classes. No WebGL or animation library: the 3D intro and every chart are CSS and SVG, which keeps the client bundle small.
+
+Two grounds, one accent. The landing and form pages are off-white paper (`--paper` #f5f3ee) ruled with a 32 px grid of 1 px lines. `ui/grid-field.tsx` is the only script on that ground: on a fine pointer it moves a CSS mask that tints the lines near the cursor and fades in the cell under it (a pool of 14 cells animated with opacity only, one `requestAnimationFrame` per move, nothing on touch). The report is a dark dashboard (`--night` #0b0b0a) so it reads as a different place from the pitch. The accent is marigold (`--accent` #e8a02a, `--signal` #f0a830 on dark), always with dark ink on it; text in the accent colour on paper uses the darker `--accent-ink` #94600a for contrast. Green (`--go`) is reserved for savings, and each lever has its own colour, checked for colour-blind separation on the dark card surface.
 
 ## Cost engine
 
