@@ -32,9 +32,13 @@ interface Props {
   onReset: () => void;
   /** True while the report is loading after a valid Trim. */
   busy?: boolean;
+  /** Fields per line id that the intake model guessed; shown with a "guess" tag until edited. */
+  guessed?: Record<string, readonly DraftField[]>;
+  /** Called with the fields a change touched, so their guess tags can go. */
+  onEdited?: (lineId: string, fields: DraftField[]) => void;
 }
 
-export default function WorkloadForm({ store, draft, errors, lineCosts, onTrim, showAll, onReset, busy = false }: Props) {
+export default function WorkloadForm({ store, draft, errors, lineCosts, onTrim, showAll, onReset, busy = false, guessed, onEdited }: Props) {
   const [touched, setTouched] = useState<Set<string>>(new Set());
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -42,11 +46,15 @@ export default function WorkloadForm({ store, draft, errors, lineCosts, onTrim, 
     showAll || touched.has(`${lineId}.${field}`) ? errors[lineId]?.[field] : undefined;
   const touch = (lineId: string, field: DraftField) =>
     setTouched((t) => (t.has(`${lineId}.${field}`) ? t : new Set(t).add(`${lineId}.${field}`)));
-  const change = (lineId: string, patch: Partial<Omit<DraftLine, "id">>) => store.set(updateLine(draft, lineId, patch));
+  const change = (lineId: string, patch: Partial<Omit<DraftLine, "id">>) => {
+    store.set(updateLine(draft, lineId, patch));
+    onEdited?.(lineId, Object.keys(patch) as DraftField[]);
+  };
   const invalidCount = Object.keys(errors).length;
 
   return (
     <form
+      id="workload-form"
       noValidate
       aria-label="Your LLM workload"
       onSubmit={(e) => {
@@ -64,6 +72,7 @@ export default function WorkloadForm({ store, draft, errors, lineCosts, onTrim, 
               line={line}
               index={index}
               cost={lineCosts?.[line.id]}
+              guessed={guessed?.[line.id]}
               canRemove={draft.lines.length > 1}
               canDuplicate={draft.lines.length < MAX_LINES}
               errorFor={(field) => errorFor(line.id, field)}
@@ -133,6 +142,7 @@ interface LineItemProps {
   line: DraftLine;
   index: number;
   cost: number | undefined;
+  guessed?: readonly DraftField[];
   canRemove: boolean;
   canDuplicate: boolean;
   errorFor: (field: DraftField) => string | undefined;
@@ -149,7 +159,7 @@ interface FieldProps {
   onBlur: () => void;
 }
 
-function LineItem({ line, index, cost, canRemove, canDuplicate, errorFor, onBlur, onChange, onDuplicate, onRemove }: LineItemProps) {
+function LineItem({ line, index, cost, guessed, canRemove, canDuplicate, errorFor, onBlur, onChange, onDuplicate, onRemove }: LineItemProps) {
   const id = (field: string) => `${line.id}-${field}`;
   const model = getModel(line.provider, line.modelId);
   const name = line.label.trim() || `Line ${index + 1}`;
@@ -159,7 +169,10 @@ function LineItem({ line, index, cost, canRemove, canDuplicate, errorFor, onBlur
     const describedBy = [hint ? id(`${key}-hint`) : null, error ? id(`${key}-error`) : null].filter(Boolean).join(" ") || undefined;
     return (
       <div className={`field ${cls}`}>
-        <label htmlFor={id(key)}>{label}</label>
+        <label htmlFor={id(key)}>
+          {label}
+          {guessed?.includes(key) && <span className="guess">guess</span>}
+        </label>
         {control({ id: id(key), "aria-invalid": error ? true : undefined, "aria-describedby": describedBy, onBlur: () => onBlur(key) })}
         {hint && (
           <span id={id(`${key}-hint`)} className="hint">

@@ -2,13 +2,26 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import type { IntakeField } from "@/lib/intake/intake";
 import { buildReport } from "@/lib/report/report";
 import { MAX_CODE_LENGTH, encodeWorkload } from "@/lib/report/share";
-import { toWorkload, type LineErrors } from "@/lib/workload/draft";
+import { draftFromWorkload, toWorkload, type DraftField, type LineErrors } from "@/lib/workload/draft";
 import { draftStore } from "@/lib/workload/draft-store";
 import { SCAN_KEY, scanValue, wantsSequence } from "./scan";
+import IntakeBox, { type IntakeFill } from "./intake-box";
 import WorkloadForm from "./workload-form";
+
+/** The intake's field names as the form's. */
+const FORM_FIELD: Record<IntakeField, DraftField> = {
+  requestsPerMonth: "requests",
+  avgInputTokens: "inputTokens",
+  avgOutputTokens: "outputTokens",
+  taskType: "taskType",
+  quality: "quality",
+  cachedPrefixShare: "prefixPct",
+  batchableShare: "batchPct",
+};
 
 /**
  * Step 1 of 3. The form, saved to this browser as it is typed. A valid "Trim my bill"
@@ -21,6 +34,29 @@ export default function PlanFlow() {
   const [showAll, setShowAll] = useState(false);
   const [tooLong, setTooLong] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [guessed, setGuessed] = useState<Record<string, DraftField[]>>({});
+
+  const fill = useCallback(
+    ({ workload, assumed }: IntakeFill) => {
+      const before = store.getSnapshot();
+      const beforeGuessed = guessed;
+      store.set(draftFromWorkload(workload));
+      setGuessed(Object.fromEntries(Object.entries(assumed).map(([lineId, fields]) => [lineId, fields.map((f) => FORM_FIELD[f])])));
+      setShowAll(false);
+      return () => {
+        store.set(before);
+        setGuessed(beforeGuessed);
+      };
+    },
+    [store, guessed],
+  );
+  const edited = useCallback((lineId: string, fields: DraftField[]) => {
+    setGuessed((g) => {
+      const left = g[lineId]?.filter((f) => !fields.includes(f));
+      if (!left || left.length === g[lineId].length) return g;
+      return { ...g, [lineId]: left };
+    });
+  }, []);
 
   const checked = useMemo(() => toWorkload(draft), [draft]);
   const errors: Record<string, LineErrors> = checked.ok ? {} : checked.errors;
@@ -85,14 +121,20 @@ export default function PlanFlow() {
                 moves the saving by about 10%. Everything stays in this browser until you open the report.
               </p>
             </div>
+            <IntakeBox onFill={fill} />
             <WorkloadForm
               store={store}
+              guessed={guessed}
+              onEdited={edited}
               draft={draft}
               errors={errors}
               lineCosts={lineCosts}
               showAll={showAll}
               busy={pending}
-              onReset={() => setShowAll(false)}
+              onReset={() => {
+                setShowAll(false);
+                setGuessed({});
+              }}
               onTrim={trim}
             />
             <p className="plan__alert" role="alert">
