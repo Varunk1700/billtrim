@@ -4,7 +4,12 @@
 _TODO: Mermaid diagram once the API routes exist._
 
 ## Data flow: plain-English input to final report
-_TODO_
+
+1. On `/plan` the user writes a description in "Describe your usage" (`ui/intake-box.tsx`), or skips it and fills the form.
+2. The page posts it to `POST /api/intake` (`src/app/api/intake/route.ts`). The route checks the origin, the body and the rate limits, then calls Gemini with the system prompt built from the price table (`lib/intake/intake.ts`).
+3. The reply is parsed against the workload schema; model ids must exist in the price table. A bad reply gets one retry that quotes the exact errors (`lib/intake/run.ts`).
+4. The valid workload comes back with the fields the model guessed. The page writes it into the form draft, tags each guessed field "guess" and lists the model's follow-up questions. The user checks and edits; nothing is priced yet.
+5. "Trim my bill" validates the draft, encodes it as a share code and opens `/r/<code>`, where the engine prices it on the server. The LLM never touches a price or a saving.
 
 ## Pages and flow
 
@@ -17,6 +22,10 @@ Three routes, one engine:
 ### The intro
 
 An inline script in `layout.tsx` sets `data-intro="play"` on `<html>` before first paint, on every full page load. Under reduced motion (on Windows this includes "Animation effects" turned off) it also sets `data-motion="calm"`: the calculator fades in, turns slowly and types its figures, without the spin or the dive. The scan's flip becomes a fade the same way, and the report's charts still draw in; everything else stops. `?motion=on` forces the full version for demos. The figures on the calculator come from `buildReport(EXAMPLE)`, so they are reproducible. The pitch text is painted under the overlay from the start, so the browser records it as the largest paint while the animation runs. The intro ends on the dive animation's own `finished` promise (with a 6 s backstop), or on Esc, a click or "Skip intro".
+
+### Describe your usage
+
+The box above the form sends the user's text to `POST /api/intake`. The handler (`lib/intake/handler.ts`) is plain `Request` to `Response`, so it is tested without the framework; the route file only wires in the Gemini client and the limiter. The text is fenced as data in the prompt, and the reply is never trusted: it goes through the same schema as the form, and a model id that isn't in our price table is an error, not a line. What comes back fills the form, replacing its lines, with an "Undo the fill" button that restores them. Each value the model had to guess carries a "guess" tag until the user edits that field. Without `GEMINI_API_KEY` the route answers 503 and the box says to use the form.
 
 ### Workload form
 
@@ -143,7 +152,15 @@ The scores live in `src/lib/pricing/benchmarks.ts` and the "Task evidence" table
 _TODO: Next.js + TypeScript, Supabase, Resend, Vercel._
 
 ## Keeping LLM cost and latency bounded
-_TODO_
+
+The only LLM call is the intake, and it is optional: the form works without it.
+
+- **One small model.** Gemini 3.5 Flash-Lite by default (`GEMINI_MODEL` overrides it), JSON output mode, temperature 0.2, at most 4,096 output tokens.
+- **Bounded input.** 20 to 4,000 characters; the raw body is capped at 10 KB before parsing.
+- **Bounded calls.** At most two calls per description: the first and one retry with the errors. Each has a 12 s timeout, and the route's `maxDuration` is 30 s. The browser gives up at 32 s.
+- **Rate limits.** 5 descriptions per visitor every 10 minutes, and 300 a day for the whole site, which caps the daily spend. Over either limit the route answers 429 with `Retry-After` and a message saying when to try again. The counts are kept in memory per server instance, which is enough for one small deployment; a shared store would be needed to enforce them exactly across many instances.
+- **Same origin only.** Requests from another site's page are refused before any model call.
+- **No storage.** The description is not saved; only the resulting workload goes into the share code.
 
 ## Handling 10,000 reports a day
 _TODO_

@@ -24,7 +24,14 @@ _TODO_
 _TODO_
 
 ## Environment variables
-_TODO_
+
+Copy `.env.example` to `.env.local` and fill in what you need. The app runs without any of them.
+
+| Variable | Used for | Without it |
+|---|---|---|
+| `GEMINI_API_KEY` | "Describe your usage" on `/plan` (Google AI Studio key, server only) | The box says to use the form instead |
+| `GEMINI_MODEL` | Overrides the intake model | `gemini-3.5-flash-lite` |
+| `NEXT_PUBLIC_SITE_URL` | Absolute share links and OG image URLs | The Vercel production domain, else `http://localhost:3000` |
 
 ## Decisions
 1. **Together AI instead of Groq for open-weight models.** Neither publishes a per-token Llama price, so I used the host with public prices for three tiers (Kimi K3.1 Pro, GLM-5.3, Qwen3.5 9B). See MODEL_TIERS.md.

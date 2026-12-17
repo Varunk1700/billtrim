@@ -22,3 +22,9 @@
 **Stuck on:** The under-$50 "tell me when prices drop" signup and the Meterline lead form both need the Day 5 database and email, so the Meterline button is a placeholder for now.
 **Tomorrow:** Wire the Gemini intake: an API route with a timeout, reply validation and rate limiting, and a "describe your stack" box on the form that fills in the lines.
 
+## Day 4 -- 2026-12-18
+**Hours worked:** _TODO (Varun)_
+**Shipped today:** The plain-English intake, end to end. A "Describe your usage" box on `/plan` posts to `POST /api/intake`, which calls Gemini 3.5 Flash-Lite through plain `fetch` (key in a header, server only) and checks the reply against the form's schema, retrying once with the exact errors before giving up. The route refuses other sites' pages, caps the body, times out each call at 12 s, and rate-limits at 5 descriptions per visitor per 10 minutes and 300 a day for the site. The reply fills the form with an undo, tags every guessed value "guess" until it is edited, and lists the model's follow-up questions. Tested the handler as plain Request to Response with a scripted model, so no test calls the API. Filled in the data-flow, LLM-bounds and environment sections of the docs. 257 tests.
+**Learned:** Keeping the route file to a few lines of wiring and putting the logic in a framework-free handler made every failure path (timeout, busy, bad reply twice, over the limit) testable in milliseconds.
+**Stuck on:** The rate limits live in memory, so each server instance counts on its own. Fine for one small deployment; noted in ARCHITECTURE.md.
+**Tomorrow:** Supabase and Resend: the "tell me when prices drop" signup under $50 a month and the Meterline lead form, with rate limiting and a spend cap, then deploy to Vercel.
