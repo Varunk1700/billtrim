@@ -6,6 +6,7 @@ import {
   MAX_LINES,
   addLine,
   defaultModelId,
+  draftFromWorkload,
   duplicateLine,
   emptyDraft,
   modelGroups,
@@ -188,5 +189,16 @@ describe("workload form: saved across reloads", () => {
     noStorage.set(d);
     expect(noStorage.getSnapshot()).toEqual(d);
     expect(noStorage.getServerSnapshot()).toEqual(emptyDraft());
+  });
+});
+
+describe("draftFromWorkload", () => {
+  it("turns a workload back into form text that validates to the same workload", async () => {
+    const { EXAMPLE } = await import("../report/example");
+    const draft = draftFromWorkload(EXAMPLE);
+    expect(draft.lines.map((l) => l.prefixPct)).toEqual(["70", "50", "0", "60"]);
+    const back = toWorkload(draft);
+    expect(back.ok).toBe(true);
+    if (back.ok) expect(back.workload.lines.map((l) => ({ ...l, id: "" }))).toEqual(EXAMPLE.lines.map((l) => ({ ...l, id: "" })));
   });
 });

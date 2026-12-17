@@ -247,3 +247,26 @@ export function serializeDraft(draft: Draft): string {
 
 /** True if every provider in the catalogue can be picked in the form. */
 export const FORM_PROVIDERS: readonly Provider[] = PROVIDERS.filter((p) => MODELS.some((m) => m.provider === p));
+
+/** A share (0..1) as the form's percentage text, without float noise: 0.7 -> "70". */
+const asPct = (share: number) => String(Number((share * 100).toFixed(4)));
+
+/** The form's draft for a validated workload, e.g. to edit a shared report. */
+export function draftFromWorkload(workload: Workload): Draft {
+  return {
+    version: DRAFT_VERSION,
+    lines: workload.lines.map((l, i) => ({
+      id: `line-${i + 1}`,
+      label: l.label,
+      provider: l.provider,
+      modelId: l.modelId,
+      requests: String(l.requestsPerMonth),
+      inputTokens: String(l.avgInputTokens),
+      outputTokens: String(l.avgOutputTokens),
+      taskType: l.taskType,
+      quality: l.quality,
+      prefixPct: asPct(l.cachedPrefixShare),
+      batchPct: asPct(l.batchableShare),
+    })),
+  };
+}

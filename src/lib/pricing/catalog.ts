@@ -80,7 +80,8 @@ function rates(
   return { inputPerM, outputPerM, cachedInputPerM, cacheWritePerM };
 }
 
-const CHECKED = "2026-12-15";
+/** The day every price in this table was last checked against the provider's page. */
+export const CHECKED = "2026-12-15";
 const OPENAI_URL = "https://developers.openai.com/api/docs/pricing";
 const ANTHROPIC_URL = "https://platform.claude.com/docs/en/about-claude/pricing";
 const GOOGLE_URL = "https://aistudio.google.com/docs/pricing";
