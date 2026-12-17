@@ -1,0 +1,979 @@
+/* ---- Landing: the opening calculator, then the pitch on ruled paper --------------- */
+/* Off-white paper ruled with a thin grid; the grid answers the pointer (grid-field.tsx).
+   One accent, marigold, for the action and the cut. */
+
+html:has(.land),
+html:has(.plan) {
+  background: var(--paper);
+}
+.land {
+  position: relative;
+  min-height: 100svh;
+  color: var(--ink);
+}
+.land > :not(.grid-field, .intro) {
+  position: relative;
+}
+
+/* -- The ruled grid -- */
+
+.grid-field {
+  --cell: 32px;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, var(--grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+  background-size: var(--cell) var(--cell);
+}
+/* The same lines in marigold, shown only in a soft circle round the pointer. */
+.grid-field::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgb(196 128 18 / 0.5) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(196 128 18 / 0.5) 1px, transparent 1px);
+  background-size: var(--cell) var(--cell);
+  -webkit-mask-image: radial-gradient(170px circle at var(--mx, -999px) var(--my, -999px), #000, transparent 75%);
+  mask-image: radial-gradient(170px circle at var(--mx, -999px) var(--my, -999px), #000, transparent 75%);
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+.grid-field[data-on]::before {
+  opacity: 1;
+}
+/* Cells the pointer passes through fill in, then fade. */
+.grid-field__cell {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--cell);
+  height: var(--cell);
+  background: rgb(232 160 42 / 0.16);
+  border: 1px solid rgb(196 128 18 / 0.45);
+  opacity: 0;
+}
+
+/* -- Header -- */
+
+.land__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 72px;
+}
+.land__nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 15px;
+}
+.land__nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 12px;
+  color: var(--ink-2);
+  text-decoration: none;
+  border-radius: 6px;
+  transition:
+    color 160ms,
+    background-color 160ms;
+}
+.land__nav a:hover {
+  color: var(--ink);
+  background: var(--paper-2);
+}
+
+/* -- The pitch: copy on the left, the real report on the right -- */
+
+.pitch {
+  display: grid;
+  align-items: center;
+  gap: 56px;
+  min-height: calc(100svh - 72px);
+  padding-block: 24px 64px;
+}
+@media (min-width: 1080px) {
+  .pitch {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 64px;
+  }
+}
+.pitch__h {
+  margin: 0;
+  font-size: clamp(52px, 7.4vw, 112px);
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+  max-width: 10ch;
+}
+.pitch__h .pl {
+  display: inline-block;
+}
+.pitch__p {
+  margin: 28px 0 0;
+  max-width: 50ch;
+  font-size: clamp(18px, 1.5vw, 21px);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.pitch__p .pl {
+  display: block;
+}
+.pitch__p strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+.pitch__cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  margin-top: 36px;
+}
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 0 24px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 500;
+  font-size: 17px;
+  text-decoration: none;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.25) inset,
+    0 1px 2px rgb(23 23 26 / 0.2);
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms,
+    box-shadow 160ms var(--ease-out);
+}
+.cta:hover {
+  background: #f0ad3c;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -10px rgb(200 132 20 / 0.7);
+}
+.cta:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+.cta span {
+  transition: transform 160ms var(--ease-out);
+}
+.cta:hover span {
+  transform: translateX(4px);
+}
+.cta-2 {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+  transition: text-decoration-color 160ms;
+}
+.cta-2:hover {
+  text-decoration-color: var(--accent);
+}
+.pitch__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 44px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  color: var(--ink-3);
+}
+.pitch__facts strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* The report window: the example workload, priced by the engine. */
+.frame {
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--sheet);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.9) inset,
+    0 24px 60px -28px rgb(23 23 26 / 0.28),
+    0 2px 6px -2px rgb(23 23 26 / 0.08);
+  overflow: hidden;
+}
+.frame__bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.frame__dots {
+  display: flex;
+  gap: 6px;
+}
+.frame__dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--paper-3);
+}
+.frame__url {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+}
+.frame__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 22px 22px 18px;
+}
+.frame__label {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.frame__big {
+  margin: 4px 0 0;
+  font-size: clamp(34px, 3.4vw, 46px);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--gain);
+}
+.frame__sum {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-2);
+  text-align: right;
+}
+.frame__sum s {
+  color: var(--ink-3);
+}
+.frame__bars {
+  display: grid;
+  gap: 6px;
+  padding: 0 22px 18px;
+}
+.frame__bar-row {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.frame__track {
+  height: 10px;
+  border-radius: 2px;
+  background: var(--paper-2);
+  overflow: hidden;
+}
+.frame__track span {
+  display: block;
+  height: 100%;
+  width: calc(var(--w) * 100%);
+  border-radius: 2px;
+  background: var(--ink);
+  transform-origin: left;
+}
+.frame__track--after span {
+  background: var(--accent);
+}
+.frame table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.frame th,
+.frame td {
+  padding: 11px 22px;
+  border-top: 1px solid var(--paper-3);
+  text-align: left;
+  vertical-align: top;
+}
+.frame thead th {
+  padding-block: 9px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+  background: var(--paper);
+}
+.frame td small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.frame .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.frame td.go {
+  color: var(--gain);
+  font-weight: 500;
+}
+.frame__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 22px;
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.frame__link:hover {
+  background: var(--paper-2);
+}
+.frame__link span {
+  transition: transform 160ms var(--ease-out);
+}
+.frame__link:hover span {
+  transform: translateX(4px);
+}
+@media (max-width: 560px) {
+  .frame th:nth-child(2),
+  .frame td:nth-child(2) {
+    display: none;
+  }
+  .frame th,
+  .frame td {
+    padding-inline: 14px;
+  }
+}
+
+/* -- How it prices: the five levers, in the engine's order -- */
+
+.levers {
+  padding-block: clamp(80px, 11vw, 140px);
+  border-top: 1px solid var(--rule);
+}
+.levers__head {
+  display: grid;
+  gap: 16px 64px;
+  margin-bottom: 48px;
+}
+@media (min-width: 960px) {
+  .levers__head {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+  }
+}
+.levers h2,
+.faq h2 {
+  margin: 0;
+  font-size: clamp(38px, 4.6vw, 64px);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.levers__head p {
+  margin: 0;
+  max-width: 52ch;
+  color: var(--ink-2);
+  font-size: 17px;
+}
+.levers ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--ink);
+}
+.lever {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 8px 24px;
+  align-items: baseline;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--rule);
+}
+@media (min-width: 900px) {
+  .lever {
+    grid-template-columns: 64px minmax(0, 18ch) minmax(0, 1fr) 140px;
+  }
+}
+.lever__n {
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.lever h3 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.lever p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 15px;
+  grid-column: 2 / -1;
+}
+@media (min-width: 900px) {
+  .lever p {
+    grid-column: auto;
+  }
+}
+.lever__v {
+  grid-column: 3;
+  grid-row: 1;
+  font-family: var(--font-mono), monospace;
+  font-size: 15px;
+  text-align: right;
+  white-space: nowrap;
+}
+@media (min-width: 900px) {
+  .lever__v {
+    grid-column: 4;
+  }
+}
+.lever__v small {
+  display: block;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.levers__total {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 0 0;
+  font-size: 17px;
+}
+.levers__total strong {
+  font-family: var(--font-mono), monospace;
+  font-weight: 500;
+  color: var(--gain);
+}
+
+/* "trimmed." is cut by a marigold blade and the bottom half slips. */
+.cut {
+  position: relative;
+  display: inline-block;
+  color: transparent;
+  /* A marker stroke under the word, the way a figure gets marked on a printed bill. */
+  background: linear-gradient(transparent 52%, var(--accent) 52% 90%, transparent 90%) no-repeat;
+  padding-inline: 0.04em;
+}
+.cut::before,
+.cut::after {
+  content: attr(data-text);
+  content: attr(data-text) / "";
+  position: absolute;
+  inset: 0;
+  padding-inline: 0.04em;
+  color: var(--ink);
+}
+.cut::before {
+  clip-path: inset(0 0 48% 0);
+}
+.cut::after {
+  clip-path: inset(52% 0 0 0);
+  transform: translate(0.05em, 0.07em);
+}
+.cut__blade {
+  position: absolute;
+  left: -3%;
+  width: 106%;
+  top: 50%;
+  height: 0.035em;
+  margin-top: -0.0175em;
+  background: var(--ink);
+  transform-origin: left;
+}
+
+/* Line by line: each .pl rises in, staggered by --i. Before the intro ends the lines are
+   painted but hidden behind it, so the browser has its largest text from the first frame. */
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em);
+  }
+}
+@keyframes blade-cut {
+  from {
+    transform: scaleX(0);
+  }
+  60% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+@keyframes half-slip {
+  from {
+    transform: translate(0, 0);
+  }
+}
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+:root[data-intro="done"] .pl,
+:root[data-intro="seen"] .pl {
+  animation: line-in 640ms var(--ease-out) both;
+  animation-delay: calc(100ms + var(--i) * 110ms);
+}
+:root[data-intro="done"] .frame__track span,
+:root[data-intro="seen"] .frame__track span {
+  animation: bar-grow 900ms var(--ease-out) both;
+  animation-delay: 700ms;
+}
+:root[data-intro="done"] .frame__track--after span,
+:root[data-intro="seen"] .frame__track--after span {
+  animation-delay: 1000ms;
+}
+:root[data-intro="done"] .cut__blade,
+:root[data-intro="seen"] .cut__blade {
+  animation: blade-cut 520ms var(--ease-out) both;
+  animation-delay: 750ms;
+}
+:root[data-intro="done"] .cut::after,
+:root[data-intro="seen"] .cut::after {
+  animation: half-slip 560ms cubic-bezier(0.3, 1.6, 0.4, 1) both;
+  animation-delay: 1050ms;
+}
+.cut__blade {
+  opacity: 0;
+}
+
+/* -- FAQ -- */
+
+.faq {
+  padding-block: clamp(80px, 11vw, 140px);
+  border-top: 1px solid var(--rule);
+}
+.faq h2 {
+  margin-bottom: 40px;
+}
+.faq__list {
+  border-top: 1px solid var(--ink);
+  max-width: 880px;
+}
+.faq__item {
+  border-bottom: 1px solid var(--rule);
+}
+.faq__item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  font-size: 19px;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+.faq__item summary::-webkit-details-marker {
+  display: none;
+}
+.faq__item summary::after {
+  content: "+";
+  font-family: var(--font-mono), monospace;
+  color: var(--accent-ink);
+  font-size: 22px;
+  transition: transform 200ms var(--ease-out);
+}
+.faq__item[open] summary::after {
+  transform: rotate(45deg);
+}
+.faq__item p {
+  margin: 0 0 24px;
+  max-width: 68ch;
+  color: var(--ink-2);
+}
+
+.land__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-block: 28px 40px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.land__foot a {
+  color: var(--ink-2);
+}
+
+/* ---- The opening calculator ------------------------------------------------------- */
+
+.intro {
+  display: none;
+}
+:root[data-intro="play"] .intro,
+:root[data-intro="done"] .intro {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background:
+    linear-gradient(to right, var(--grid) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(to bottom, var(--grid) 1px, transparent 1px) 0 0 / 32px 32px,
+    var(--paper);
+  color: var(--ink);
+  overflow: hidden;
+  cursor: pointer;
+}
+/* A fallback exit that needs no script: if the page never hydrates, the overlay still
+   clears just after the dive. The script ends it earlier on a skip. */
+:root[data-intro="play"] .intro {
+  animation: intro-out-late 340ms var(--ease-out) calc(var(--dive, 2950ms) + 480ms) forwards;
+}
+:root[data-intro="done"] .intro {
+  animation: intro-out 340ms var(--ease-out) forwards;
+  pointer-events: none;
+}
+@keyframes intro-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes intro-out-late {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.intro__scene {
+  --w: 290px;
+  --h: 444px;
+  --d: 38px;
+  position: relative;
+  width: var(--w);
+  height: var(--h);
+  perspective: 1100px;
+}
+@media (max-width: 639px) {
+  .intro__scene {
+    --w: 204px;
+    --h: 312px;
+    --d: 28px;
+  }
+}
+.intro__glow {
+  position: absolute;
+  inset: -40%;
+  background: radial-gradient(closest-side, rgb(200 132 20 / 0.12), transparent 70%);
+  animation: glow-in 1600ms var(--ease-out) both;
+}
+@keyframes glow-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+.intro__floor {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -64px;
+  height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(23 23 26 / 0.32), transparent);
+  animation: glow-in 1400ms var(--ease-out) both;
+}
+.intro__rig {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation:
+    rig-in 1150ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    rig-drift calc(var(--dive, 2950ms) - 1150ms) ease-in-out 1150ms forwards,
+    rig-dive 400ms cubic-bezier(0.7, 0, 0.84, 0) var(--dive, 2950ms) forwards;
+}
+/* Reduced motion: no spin and no dive. The calculator fades in, turns slowly while it
+   types the figures, and the overlay fades away. */
+:root[data-motion="calm"] .intro__rig {
+  transform: rotateX(16deg) rotateY(-28deg);
+  animation:
+    rig-calm-in 600ms ease both,
+    rig-drift var(--dive, 3400ms) ease-in-out forwards;
+}
+@keyframes rig-calm-in {
+  from {
+    opacity: 0;
+  }
+}
+:root[data-motion="calm"][data-intro="play"] .intro {
+  animation-delay: calc(var(--dive, 3400ms) + 1400ms);
+}
+@keyframes rig-in {
+  from {
+    transform: translate3d(0, 40vh, -900px) rotateX(70deg) rotateY(-320deg) rotateZ(-24deg);
+  }
+  to {
+    transform: rotateX(16deg) rotateY(-28deg) rotateZ(0deg);
+  }
+}
+@keyframes rig-drift {
+  from {
+    transform: rotateX(16deg) rotateY(-28deg);
+  }
+  to {
+    transform: rotateX(10deg) rotateY(-12deg);
+  }
+}
+@keyframes rig-dive {
+  from {
+    transform: rotateX(10deg) rotateY(-12deg);
+  }
+  to {
+    transform: translateY(calc(var(--h) * 0.27)) rotateX(0deg) rotateY(0deg) scale(7);
+  }
+}
+
+.c3d {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.c3d__face {
+  position: absolute;
+  backface-visibility: hidden;
+}
+.c3d__face--front,
+.c3d__face--back {
+  inset: 0;
+  border-radius: 18px;
+}
+.c3d__face--front {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--w) * 0.05);
+  padding: calc(var(--w) * 0.075);
+  transform: translateZ(calc(var(--d) / 2));
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 0.07), transparent 40%),
+    #1d1c19;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    inset 0 0 0 1px rgb(255 255 255 / 0.04);
+}
+.c3d__face--front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.12) 48%, transparent 60%) 0 0 / 300% 100% no-repeat;
+  background-position: 120% 0;
+  pointer-events: none;
+  animation: sheen 1500ms ease-in-out 700ms both;
+}
+@keyframes sheen {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -20% 0;
+  }
+}
+.c3d__face--back {
+  transform: rotateY(180deg) translateZ(calc(var(--d) / 2));
+  background: #151412;
+}
+.c3d__face--left,
+.c3d__face--right {
+  top: 10px;
+  bottom: 10px;
+  left: calc((var(--w) - var(--d)) / 2);
+  width: var(--d);
+  background: linear-gradient(90deg, #0e0d0c, #191816);
+}
+.c3d__face--left {
+  transform: rotateY(-90deg) translateZ(calc(var(--w) / 2));
+}
+.c3d__face--right {
+  transform: rotateY(90deg) translateZ(calc(var(--w) / 2));
+  background: linear-gradient(90deg, #e8a02a, #b47814);
+}
+.c3d__face--top,
+.c3d__face--bottom {
+  left: 10px;
+  right: 10px;
+  top: calc((var(--h) - var(--d)) / 2);
+  height: var(--d);
+  background: #26241f;
+}
+.c3d__face--top {
+  transform: rotateX(90deg) translateZ(calc(var(--h) / 2));
+}
+.c3d__face--bottom {
+  transform: rotateX(-90deg) translateZ(calc(var(--h) / 2));
+  background: #0c0b0a;
+}
+
+.c3d__brand {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono), monospace;
+  font-size: calc(var(--w) * 0.042);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8d887d;
+}
+.c3d__lcd {
+  position: relative;
+  display: grid;
+  height: calc(var(--h) * 0.2);
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #c9d3b4;
+  box-shadow:
+    inset 0 2px 6px rgb(0 0 0 / 0.45),
+    0 0 0 3px #0e0d0c;
+  color: #1b1f14;
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+.c3d__tag {
+  grid-area: 1 / 1;
+  font-size: calc(var(--w) * 0.034);
+  letter-spacing: 0.06em;
+  opacity: 0.85;
+}
+.c3d__ghost,
+.c3d__val {
+  grid-area: 2 / 1;
+  justify-self: end;
+  align-self: end;
+  font-size: calc(var(--w) * 0.125);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.c3d__ghost::before {
+  content: "88,888,888";
+  opacity: 0.08;
+}
+.c3d__val--label {
+  font-size: calc(var(--w) * 0.1);
+}
+.c3d__val--cut {
+  color: #94600a;
+  font-weight: 700;
+}
+.c3d__lcd > .c3d__tag,
+.c3d__lcd > .c3d__val {
+  opacity: 0;
+}
+@keyframes lcd-show {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+
+.c3d__keys {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: calc(var(--w) * 0.035);
+}
+.c3d__key {
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: #2c2a26;
+  box-shadow:
+    0 3px 0 #0c0b0a,
+    inset 0 1px 0 rgb(255 255 255 / 0.08);
+  color: var(--fog);
+  font-family: var(--font-mono), monospace;
+  font-size: calc(var(--w) * 0.06);
+}
+.c3d__key--op {
+  background: #3a3020;
+  color: #f5c56f;
+}
+.c3d__key--eq {
+  background: #e8a02a;
+  color: #17171a;
+  font-weight: 700;
+}
+@keyframes key-press {
+  40% {
+    transform: translateY(3px);
+    box-shadow:
+      0 0 0 #0c0b0a,
+      inset 0 1px 0 rgb(255 255 255 / 0.08);
+    filter: brightness(1.5);
+  }
+}
+
+.intro__line {
+  position: absolute;
+  left: 50%;
+  bottom: 12vh;
+  margin: 0;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: var(--ink-3);
+  animation: fade-up 600ms var(--ease-out) 500ms both;
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+}
+.intro__skip {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--sheet);
+  color: var(--ink-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+.intro__skip:hover {
+  color: var(--ink);
+  border-color: var(--ink-3);
+}
+.intro__skip kbd {
+  font: inherit;
+  font-size: 11px;
+  padding: 1px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
